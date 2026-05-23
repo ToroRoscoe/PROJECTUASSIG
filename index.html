@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="id">
     <head>
         <meta charset="utf-8">
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
@@ -12,19 +12,945 @@
         <link rel="stylesheet" href="css/fontawesome-all.min.css">
         <link rel="stylesheet" href="css/leaflet.photon.css">
         <link rel="stylesheet" href="css/leaflet-measure.css">
+        <title>WebGIS Puskesmas Kab. Banyumas</title>
         <style>
-        html, body, #map {
-            width: 100%;
-            height: 100%;
-            padding: 0;
-            margin: 0;
-        }
+            *, *::before, *::after { box-sizing: border-box; }
+
+            html, body {
+                width: 100%; height: 100%;
+                padding: 0; margin: 0;
+                font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+                background: #f0f4f8;
+                overflow: hidden;
+            }
+
+            body { display: flex; flex-direction: column; }
+
+            /* ─── NAVBAR ─── */
+            #navbar {
+                height: 56px;
+                background: linear-gradient(135deg, #0d2b4e 0%, #1a5276 100%);
+                display: flex;
+                align-items: center;
+                padding: 0 16px;
+                color: white;
+                box-shadow: 0 2px 10px rgba(0,0,0,0.35);
+                z-index: 1100;
+                flex-shrink: 0;
+                gap: 12px;
+            }
+
+            #navbar .nav-brand {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                text-decoration: none;
+                color: white;
+                flex: 1;
+            }
+
+            #navbar .nav-logo {
+                width: 36px;
+                height: 36px;
+                background: linear-gradient(135deg, #27ae60, #2ecc71);
+                border-radius: 8px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 18px;
+                flex-shrink: 0;
+                box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+            }
+
+            #navbar .nav-title {
+                display: flex;
+                flex-direction: column;
+            }
+
+            #navbar .nav-title h1 {
+                margin: 0;
+                font-size: 14px;
+                font-weight: 700;
+                letter-spacing: 0.3px;
+                white-space: nowrap;
+            }
+
+            #navbar .nav-title span {
+                font-size: 10px;
+                opacity: 0.75;
+                letter-spacing: 0.5px;
+            }
+
+            #navbar .nav-actions {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+
+            #navbar .nav-badge {
+                background: rgba(255,255,255,0.15);
+                border: 1px solid rgba(255,255,255,0.25);
+                color: white;
+                padding: 4px 10px;
+                border-radius: 20px;
+                font-size: 11px;
+                font-weight: 600;
+                white-space: nowrap;
+            }
+
+            #sidebar-toggle-btn {
+                background: rgba(255,255,255,0.15);
+                border: 1px solid rgba(255,255,255,0.25);
+                color: white;
+                width: 32px;
+                height: 32px;
+                border-radius: 6px;
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 14px;
+                transition: background 0.2s;
+            }
+
+            #sidebar-toggle-btn:hover { background: rgba(255,255,255,0.25); }
+
+            /* ─── APP LAYOUT ─── */
+            #app {
+                display: flex;
+                flex: 1;
+                overflow: hidden;
+            }
+
+            /* ─── SIDEBAR ─── */
+            #sidebar {
+                width: 300px;
+                background: #ffffff;
+                display: flex;
+                flex-direction: column;
+                border-right: 1px solid #e2e8f0;
+                z-index: 900;
+                flex-shrink: 0;
+                transition: width 0.3s ease, opacity 0.3s ease;
+                overflow: hidden;
+            }
+
+            #sidebar.collapsed {
+                width: 0;
+                opacity: 0;
+                pointer-events: none;
+            }
+
+            /* Sidebar tab navigation */
+            #sidebar-tabs {
+                display: flex;
+                background: #f8fafc;
+                border-bottom: 1px solid #e2e8f0;
+                flex-shrink: 0;
+            }
+
+            .tab-btn {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                padding: 10px 4px;
+                gap: 3px;
+                background: none;
+                border: none;
+                cursor: pointer;
+                color: #718096;
+                font-size: 9px;
+                font-weight: 600;
+                letter-spacing: 0.3px;
+                text-transform: uppercase;
+                transition: all 0.2s;
+                border-bottom: 3px solid transparent;
+            }
+
+            .tab-btn i {
+                font-size: 15px;
+                transition: color 0.2s;
+            }
+
+            .tab-btn:hover { color: #2b6cb0; background: #ebf8ff; }
+
+            .tab-btn.active {
+                color: #2b6cb0;
+                border-bottom-color: #2b6cb0;
+                background: white;
+            }
+
+            /* Sidebar content */
+            #sidebar-content {
+                flex: 1;
+                overflow-y: auto;
+                overflow-x: hidden;
+            }
+
+            #sidebar-content::-webkit-scrollbar { width: 4px; }
+            #sidebar-content::-webkit-scrollbar-track { background: #f1f5f9; }
+            #sidebar-content::-webkit-scrollbar-thumb { background: #cbd5e0; border-radius: 2px; }
+
+            .tab-content { display: none; padding: 16px; }
+            .tab-content.active { display: block; }
+
+            /* ─── DASHBOARD TAB ─── */
+            .section-title {
+                font-size: 11px;
+                font-weight: 700;
+                letter-spacing: 0.8px;
+                text-transform: uppercase;
+                color: #718096;
+                margin: 0 0 10px 0;
+            }
+
+            .stat-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
+                margin-bottom: 20px;
+            }
+
+            .stat-card {
+                background: #f8fafc;
+                border: 1px solid #e2e8f0;
+                border-radius: 10px;
+                padding: 12px;
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+                transition: transform 0.2s, box-shadow 0.2s;
+            }
+
+            .stat-card:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            }
+
+            .stat-card.full { grid-column: 1 / -1; }
+
+            .stat-card .stat-icon {
+                width: 32px;
+                height: 32px;
+                border-radius: 8px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 14px;
+                margin-bottom: 4px;
+            }
+
+            .stat-card .stat-value {
+                font-size: 24px;
+                font-weight: 800;
+                line-height: 1;
+                color: #1a202c;
+            }
+
+            .stat-card .stat-label {
+                font-size: 11px;
+                color: #718096;
+                font-weight: 500;
+                line-height: 1.3;
+            }
+
+            /* Color variants */
+            .stat-blue { border-left: 3px solid #3182ce; }
+            .stat-blue .stat-icon { background: #ebf8ff; color: #3182ce; }
+            .stat-blue .stat-value { color: #2b6cb0; }
+
+            .stat-green { border-left: 3px solid #38a169; }
+            .stat-green .stat-icon { background: #f0fff4; color: #38a169; }
+            .stat-green .stat-value { color: #276749; }
+
+            .stat-orange { border-left: 3px solid #dd6b20; }
+            .stat-orange .stat-icon { background: #fffaf0; color: #dd6b20; }
+            .stat-orange .stat-value { color: #c05621; }
+
+            .stat-purple { border-left: 3px solid #805ad5; }
+            .stat-purple .stat-icon { background: #faf5ff; color: #805ad5; }
+            .stat-purple .stat-value { color: #6b46c1; }
+
+            .stat-teal { border-left: 3px solid #319795; }
+            .stat-teal .stat-icon { background: #e6fffa; color: #319795; }
+            .stat-teal .stat-value { color: #2c7a7b; }
+
+            /* Info card */
+            .info-card {
+                background: linear-gradient(135deg, #ebf8ff, #e0f2fe);
+                border: 1px solid #bee3f8;
+                border-radius: 10px;
+                padding: 14px;
+                margin-bottom: 16px;
+            }
+
+            .info-card h3 {
+                margin: 0 0 6px;
+                font-size: 13px;
+                font-weight: 700;
+                color: #2b6cb0;
+                display: flex;
+                align-items: center;
+                gap: 6px;
+            }
+
+            .info-card p {
+                margin: 0;
+                font-size: 12px;
+                color: #4a5568;
+                line-height: 1.5;
+            }
+
+            /* ─── LAYERS TAB ─── */
+            .layer-item {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                padding: 10px 12px;
+                background: #f8fafc;
+                border: 1px solid #e2e8f0;
+                border-radius: 8px;
+                margin-bottom: 8px;
+                cursor: pointer;
+                transition: all 0.2s;
+            }
+
+            .layer-item:hover { background: #ebf8ff; border-color: #bee3f8; }
+
+            .layer-toggle {
+                position: relative;
+                width: 36px;
+                height: 20px;
+                background: #cbd5e0;
+                border-radius: 10px;
+                cursor: pointer;
+                transition: background 0.2s;
+                flex-shrink: 0;
+            }
+
+            .layer-toggle.on { background: #38a169; }
+
+            .layer-toggle::after {
+                content: '';
+                position: absolute;
+                width: 16px;
+                height: 16px;
+                background: white;
+                border-radius: 50%;
+                top: 2px;
+                left: 2px;
+                transition: left 0.2s;
+                box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+            }
+
+            .layer-toggle.on::after { left: 18px; }
+
+            .layer-info { flex: 1; min-width: 0; }
+            .layer-info .layer-name { font-size: 12px; font-weight: 600; color: #2d3748; }
+            .layer-info .layer-desc { font-size: 10px; color: #718096; }
+
+            .layer-color-box {
+                width: 14px;
+                height: 14px;
+                border-radius: 3px;
+                flex-shrink: 0;
+                border: 1px solid rgba(0,0,0,0.15);
+            }
+
+            /* Opacity slider */
+            .opacity-control {
+                padding: 8px 12px 4px;
+                margin-bottom: 8px;
+            }
+
+            .opacity-control label {
+                font-size: 11px;
+                color: #718096;
+                font-weight: 500;
+            }
+
+            .opacity-control input[type="range"] {
+                width: 100%;
+                height: 4px;
+                margin-top: 6px;
+                accent-color: #3182ce;
+            }
+
+            /* ─── BUFFER TAB ─── */
+            .buffer-section {
+                background: #f8fafc;
+                border: 1px solid #e2e8f0;
+                border-radius: 10px;
+                padding: 14px;
+                margin-bottom: 14px;
+            }
+
+            .buffer-section h4 {
+                margin: 0 0 12px;
+                font-size: 12px;
+                font-weight: 700;
+                color: #2d3748;
+                display: flex;
+                align-items: center;
+                gap: 6px;
+            }
+
+            .radius-options {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 6px;
+                margin-bottom: 12px;
+            }
+
+            .radius-btn {
+                padding: 7px 4px;
+                border: 1.5px solid #cbd5e0;
+                border-radius: 6px;
+                background: white;
+                font-size: 11px;
+                font-weight: 600;
+                color: #4a5568;
+                cursor: pointer;
+                text-align: center;
+                transition: all 0.2s;
+            }
+
+            .radius-btn:hover { border-color: #3182ce; color: #2b6cb0; background: #ebf8ff; }
+            .radius-btn.active { border-color: #3182ce; background: #3182ce; color: white; }
+
+            .custom-radius-wrap {
+                display: flex;
+                gap: 6px;
+                align-items: center;
+                margin-bottom: 12px;
+            }
+
+            .custom-radius-wrap input {
+                flex: 1;
+                height: 34px;
+                padding: 0 10px;
+                border: 1.5px solid #cbd5e0;
+                border-radius: 6px;
+                font-size: 12px;
+                color: #2d3748;
+                outline: none;
+                transition: border-color 0.2s;
+            }
+
+            .custom-radius-wrap input:focus { border-color: #3182ce; }
+
+            .custom-radius-wrap span {
+                font-size: 12px;
+                color: #718096;
+                white-space: nowrap;
+            }
+
+            /* Color picker strip */
+            .color-strip {
+                display: flex;
+                gap: 6px;
+                margin-bottom: 12px;
+            }
+
+            .color-dot {
+                width: 24px;
+                height: 24px;
+                border-radius: 50%;
+                cursor: pointer;
+                border: 2px solid transparent;
+                transition: border-color 0.15s, transform 0.15s;
+            }
+
+            .color-dot:hover { transform: scale(1.15); }
+            .color-dot.active { border-color: #1a202c; }
+
+            /* Buttons */
+            .btn {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 6px;
+                padding: 9px 14px;
+                border: none;
+                border-radius: 7px;
+                font-size: 12px;
+                font-weight: 600;
+                cursor: pointer;
+                transition: all 0.2s;
+                width: 100%;
+                margin-bottom: 8px;
+            }
+
+            .btn-primary {
+                background: #3182ce;
+                color: white;
+            }
+
+            .btn-primary:hover { background: #2b6cb0; transform: translateY(-1px); box-shadow: 0 3px 8px rgba(49,130,206,0.4); }
+
+            .btn-success {
+                background: #38a169;
+                color: white;
+            }
+
+            .btn-success:hover { background: #276749; transform: translateY(-1px); box-shadow: 0 3px 8px rgba(56,161,105,0.4); }
+
+            .btn-danger {
+                background: #fc8181;
+                color: #742a2a;
+            }
+
+            .btn-danger:hover { background: #f56565; color: white; }
+
+            .btn-outline {
+                background: white;
+                color: #4a5568;
+                border: 1.5px solid #cbd5e0;
+            }
+
+            .btn-outline:hover { border-color: #3182ce; color: #2b6cb0; background: #ebf8ff; }
+
+            /* Buffer status */
+            #buffer-status {
+                background: #f0fff4;
+                border: 1px solid #9ae6b4;
+                border-radius: 8px;
+                padding: 10px 12px;
+                font-size: 12px;
+                color: #276749;
+                display: none;
+                margin-top: 8px;
+            }
+
+            #buffer-status.visible { display: block; }
+
+            /* Opacity display */
+            .opacity-val { font-weight: 700; color: #3182ce; }
+
+            /* ─── LIST TAB ─── */
+            .search-box {
+                position: relative;
+                margin-bottom: 12px;
+            }
+
+            .search-box input {
+                width: 100%;
+                height: 36px;
+                padding: 0 10px 0 34px;
+                border: 1.5px solid #e2e8f0;
+                border-radius: 8px;
+                font-size: 12px;
+                color: #2d3748;
+                outline: none;
+                transition: border-color 0.2s;
+                background: #f8fafc;
+            }
+
+            .search-box input:focus { border-color: #3182ce; background: white; }
+
+            .search-box .search-icon {
+                position: absolute;
+                left: 10px;
+                top: 50%;
+                transform: translateY(-50%);
+                color: #a0aec0;
+                font-size: 12px;
+                pointer-events: none;
+            }
+
+            .puskesmas-list {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+
+            .pkm-item {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                padding: 10px 12px;
+                background: #f8fafc;
+                border: 1px solid #e2e8f0;
+                border-radius: 8px;
+                cursor: pointer;
+                transition: all 0.2s;
+            }
+
+            .pkm-item:hover {
+                background: #ebf8ff;
+                border-color: #bee3f8;
+                transform: translateX(2px);
+            }
+
+            .pkm-dot {
+                width: 10px;
+                height: 10px;
+                border-radius: 50%;
+                background: #e77148;
+                flex-shrink: 0;
+                border: 2px solid #c0532a;
+            }
+
+            .pkm-item-info { flex: 1; min-width: 0; }
+
+            .pkm-item-name {
+                font-size: 12px;
+                font-weight: 600;
+                color: #2d3748;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            .pkm-item-type {
+                font-size: 10px;
+                color: #718096;
+                margin-top: 1px;
+            }
+
+            .pkm-badge {
+                font-size: 9px;
+                padding: 2px 6px;
+                border-radius: 10px;
+                font-weight: 600;
+                flex-shrink: 0;
+            }
+
+            .pkm-badge.inap { background: #c6f6d5; color: #276749; }
+            .pkm-badge.non { background: #e2e8f0; color: #718096; }
+
+            .pkm-item-arrow { color: #a0aec0; font-size: 11px; }
+
+            /* Result count */
+            .list-count {
+                font-size: 11px;
+                color: #718096;
+                margin-bottom: 10px;
+                font-weight: 500;
+            }
+
+            /* ─── MAP WRAPPER ─── */
+            #map-wrapper {
+                flex: 1;
+                position: relative;
+                overflow: hidden;
+            }
+
+            #map {
+                width: 100%;
+                height: 100%;
+            }
+
+            /* Map toolbar (coordinate display) */
+            #map-toolbar {
+                position: absolute;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                height: 24px;
+                background: rgba(26,58,96,0.85);
+                color: rgba(255,255,255,0.85);
+                font-size: 11px;
+                display: flex;
+                align-items: center;
+                padding: 0 12px;
+                gap: 16px;
+                z-index: 800;
+                backdrop-filter: blur(4px);
+                font-family: 'Courier New', monospace;
+                pointer-events: none;
+            }
+
+            /* Buffer info popup */
+            #buffer-info-box {
+                position: absolute;
+                top: 12px;
+                left: 12px;
+                background: white;
+                border-radius: 8px;
+                padding: 10px 14px;
+                box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+                font-size: 12px;
+                z-index: 800;
+                display: none;
+                max-width: 240px;
+                border-left: 4px solid #3182ce;
+            }
+
+            #buffer-info-box.visible { display: block; }
+            #buffer-info-box .bi-title { font-weight: 700; color: #2d3748; margin-bottom: 4px; }
+            #buffer-info-box .bi-detail { color: #718096; font-size: 11px; }
+            #buffer-info-box .bi-close {
+                position: absolute;
+                top: 6px;
+                right: 8px;
+                cursor: pointer;
+                color: #a0aec0;
+                font-size: 12px;
+            }
+            #buffer-info-box .bi-close:hover { color: #4a5568; }
+
+            /* Override Leaflet default map style */
+            .leaflet-container { background: #a8d5e8; }
+
+            /* ─── RESPONSIVE ─── */
+            @media (max-width: 768px) {
+                #sidebar { width: 280px; position: absolute; top: 0; bottom: 0; left: 0; z-index: 950; box-shadow: 4px 0 15px rgba(0,0,0,0.15); }
+                #sidebar.collapsed { width: 0; }
+                .nav-badge { display: none; }
+            }
         </style>
-        <title></title>
     </head>
     <body>
-        <div id="map">
-        </div>
+        <!-- ═══ NAVBAR ═══ -->
+        <nav id="navbar">
+            <div class="nav-brand">
+                <div class="nav-logo">
+                    <i class="fas fa-map-marked-alt"></i>
+                </div>
+                <div class="nav-title">
+                    <h1>WebGIS Puskesmas Kab. Banyumas</h1>
+                    <span>Sistem Informasi Geografis Fasilitas Kesehatan</span>
+                </div>
+            </div>
+            <div class="nav-actions">
+                <div class="nav-badge" id="nav-count-badge">
+                    <i class="fas fa-hospital"></i> <span id="nav-total">--</span> Puskesmas
+                </div>
+                <button id="sidebar-toggle-btn" title="Toggle Sidebar">
+                    <i class="fas fa-bars"></i>
+                </button>
+            </div>
+        </nav>
+
+        <!-- ═══ APP ═══ -->
+        <div id="app">
+
+            <!-- ═══ SIDEBAR ═══ -->
+            <div id="sidebar">
+                <!-- Tab nav -->
+                <div id="sidebar-tabs">
+                    <button class="tab-btn active" data-tab="dashboard" title="Dashboard">
+                        <i class="fas fa-chart-pie"></i>
+                        <span>Ringkasan</span>
+                    </button>
+                    <button class="tab-btn" data-tab="layers" title="Layer">
+                        <i class="fas fa-layer-group"></i>
+                        <span>Layer</span>
+                    </button>
+                    <button class="tab-btn" data-tab="buffer" title="Buffer">
+                        <i class="fas fa-circle-notch"></i>
+                        <span>Buffer</span>
+                    </button>
+                    <button class="tab-btn" data-tab="list" title="Daftar">
+                        <i class="fas fa-list-ul"></i>
+                        <span>Daftar</span>
+                    </button>
+                </div>
+
+                <!-- Tab content -->
+                <div id="sidebar-content">
+
+                    <!-- ── DASHBOARD TAB ── -->
+                    <div id="tab-dashboard" class="tab-content active">
+                        <div class="info-card">
+                            <h3><i class="fas fa-info-circle"></i> Kabupaten Banyumas</h3>
+                            <p>Peta sebaran Puskesmas Kabupaten Banyumas, Jawa Tengah. Data bersumber dari Bidang Pelayanan Kesehatan dan Portal Satu Sehat Kemenkes 2025.</p>
+                        </div>
+
+                        <p class="section-title"><i class="fas fa-chart-bar" style="margin-right:4px"></i>Statistik Puskesmas</p>
+
+                        <div class="stat-grid">
+                            <div class="stat-card full stat-blue">
+                                <div class="stat-icon"><i class="fas fa-hospital"></i></div>
+                                <div class="stat-value" id="stat-total">--</div>
+                                <div class="stat-label">Total Puskesmas</div>
+                            </div>
+                            <div class="stat-card stat-green">
+                                <div class="stat-icon"><i class="fas fa-bed"></i></div>
+                                <div class="stat-value" id="stat-rawat-inap">--</div>
+                                <div class="stat-label">Rawat Inap</div>
+                            </div>
+                            <div class="stat-card stat-orange">
+                                <div class="stat-icon"><i class="fas fa-walking"></i></div>
+                                <div class="stat-value" id="stat-non-rawat">--</div>
+                                <div class="stat-label">Non Rawat Inap</div>
+                            </div>
+                            <div class="stat-card stat-purple">
+                                <div class="stat-icon"><i class="fas fa-baby"></i></div>
+                                <div class="stat-value" id="stat-poned">--</div>
+                                <div class="stat-label">PONED</div>
+                            </div>
+                            <div class="stat-card stat-teal">
+                                <div class="stat-icon"><i class="fas fa-city"></i></div>
+                                <div class="stat-value" id="stat-perkotaan">--</div>
+                                <div class="stat-label">Kawasan Perkotaan</div>
+                            </div>
+                        </div>
+
+                        <p class="section-title"><i class="fas fa-map" style="margin-right:4px"></i>Navigasi Cepat</p>
+                        <button class="btn btn-outline" onclick="resetMapView()">
+                            <i class="fas fa-home"></i> Tampilan Awal Peta
+                        </button>
+                        <button class="btn btn-outline" onclick="switchTab('list')">
+                            <i class="fas fa-search-location"></i> Cari Puskesmas
+                        </button>
+                        <button class="btn btn-outline" onclick="switchTab('buffer')">
+                            <i class="fas fa-circle-notch"></i> Buat Buffer Peta
+                        </button>
+                    </div>
+
+                    <!-- ── LAYERS TAB ── -->
+                    <div id="tab-layers" class="tab-content">
+                        <p class="section-title"><i class="fas fa-layer-group" style="margin-right:4px"></i>Pengaturan Layer</p>
+
+                        <div class="layer-item" onclick="toggleLayer('puskesmas')">
+                            <div class="layer-toggle on" id="toggle-puskesmas"></div>
+                            <div class="layer-color-box" style="background:#e77148; border-color:#c0532a;"></div>
+                            <div class="layer-info">
+                                <div class="layer-name">Data Puskesmas</div>
+                                <div class="layer-desc">40 Fasilitas Kesehatan</div>
+                            </div>
+                        </div>
+
+                        <div class="opacity-control">
+                            <label>Transparansi: <span class="opacity-val" id="opacity-puskesmas-val">100%</span></label>
+                            <input type="range" min="0" max="100" value="100" id="opacity-puskesmas"
+                                oninput="setLayerOpacity('puskesmas', this.value)">
+                        </div>
+
+                        <div class="layer-item" onclick="toggleLayer('admin')">
+                            <div class="layer-toggle on" id="toggle-admin"></div>
+                            <div class="layer-color-box" style="background:transparent; border-color:#357DB1; border-width:2px;"></div>
+                            <div class="layer-info">
+                                <div class="layer-name">Batas Administrasi</div>
+                                <div class="layer-desc">Batas Desa Kab. Banyumas</div>
+                            </div>
+                        </div>
+
+                        <div class="opacity-control">
+                            <label>Transparansi: <span class="opacity-val" id="opacity-admin-val">100%</span></label>
+                            <input type="range" min="0" max="100" value="100" id="opacity-admin"
+                                oninput="setLayerOpacity('admin', this.value)">
+                        </div>
+
+                        <div class="layer-item" onclick="toggleLayer('satellite')">
+                            <div class="layer-toggle on" id="toggle-satellite"></div>
+                            <div class="layer-color-box" style="background: linear-gradient(135deg, #3a7bd5, #27ae60);"></div>
+                            <div class="layer-info">
+                                <div class="layer-name">Google Satellite</div>
+                                <div class="layer-desc">Citra Satelit Dasar</div>
+                            </div>
+                        </div>
+
+                        <div class="opacity-control">
+                            <label>Transparansi: <span class="opacity-val" id="opacity-satellite-val">100%</span></label>
+                            <input type="range" min="0" max="100" value="100" id="opacity-satellite"
+                                oninput="setLayerOpacity('satellite', this.value)">
+                        </div>
+
+                        <p class="section-title" style="margin-top:16px"><i class="fas fa-tag" style="margin-right:4px"></i>Label</p>
+                        <div class="layer-item" onclick="toggleLabels()">
+                            <div class="layer-toggle on" id="toggle-labels"></div>
+                            <div class="layer-info">
+                                <div class="layer-name">Label Nama Desa</div>
+                                <div class="layer-desc">Tampilkan label wilayah</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ── BUFFER TAB ── -->
+                    <div id="tab-buffer" class="tab-content">
+                        <div class="info-card" style="background:linear-gradient(135deg,#fef3c7,#fffbeb); border-color:#fcd34d;">
+                            <h3 style="color:#92400e"><i class="fas fa-circle-notch"></i> Buffer Peta</h3>
+                            <p style="color:#78350f">Tampilkan zona buffer (radius jangkauan) di sekitar Puskesmas pada peta.</p>
+                        </div>
+
+                        <div class="buffer-section">
+                            <h4><i class="fas fa-ruler-combined"></i> Radius Buffer</h4>
+                            <div class="radius-options">
+                                <button class="radius-btn" data-radius="500" onclick="selectRadius(500, this)">500 m</button>
+                                <button class="radius-btn active" data-radius="1000" onclick="selectRadius(1000, this)">1 km</button>
+                                <button class="radius-btn" data-radius="2000" onclick="selectRadius(2000, this)">2 km</button>
+                                <button class="radius-btn" data-radius="5000" onclick="selectRadius(5000, this)">5 km</button>
+                            </div>
+                            <div class="custom-radius-wrap">
+                                <input type="number" id="custom-radius-input" placeholder="Radius khusus..." min="100" max="50000">
+                                <span>meter</span>
+                                <button class="btn btn-outline" style="width:auto;margin:0;padding:7px 10px" onclick="applyCustomRadius()">
+                                    <i class="fas fa-check"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="buffer-section">
+                            <h4><i class="fas fa-palette"></i> Warna Buffer</h4>
+                            <div class="color-strip">
+                                <div class="color-dot active" style="background:#3182ce" data-color="#3182ce" onclick="selectBufferColor('#3182ce', this)" title="Biru"></div>
+                                <div class="color-dot" style="background:#38a169" data-color="#38a169" onclick="selectBufferColor('#38a169', this)" title="Hijau"></div>
+                                <div class="color-dot" style="background:#dd6b20" data-color="#dd6b20" onclick="selectBufferColor('#dd6b20', this)" title="Oranye"></div>
+                                <div class="color-dot" style="background:#805ad5" data-color="#805ad5" onclick="selectBufferColor('#805ad5', this)" title="Ungu"></div>
+                                <div class="color-dot" style="background:#e53e3e" data-color="#e53e3e" onclick="selectBufferColor('#e53e3e', this)" title="Merah"></div>
+                                <div class="color-dot" style="background:#319795" data-color="#319795" onclick="selectBufferColor('#319795', this)" title="Teal"></div>
+                            </div>
+                        </div>
+
+                        <button class="btn btn-success" onclick="showAllBuffers()">
+                            <i class="fas fa-globe"></i> Tampilkan Semua Buffer
+                        </button>
+
+                        <button class="btn btn-outline" onclick="clearAllBuffers()">
+                            <i class="fas fa-times-circle"></i> Hapus Semua Buffer
+                        </button>
+
+                        <div id="buffer-status" class="buffer-status">
+                            <i class="fas fa-check-circle"></i>
+                            <span id="buffer-status-text">Buffer ditampilkan</span>
+                        </div>
+
+                        <div style="margin-top:14px; padding:12px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; font-size:11px; color:#0c4a6e; line-height:1.6">
+                            <strong><i class="fas fa-lightbulb"></i> Tips:</strong><br>
+                            Klik pada marker Puskesmas di peta untuk menampilkan buffer di lokasi tersebut. Gunakan "Tampilkan Semua Buffer" untuk melihat jangkauan seluruh Puskesmas sekaligus.
+                        </div>
+                    </div>
+
+                    <!-- ── LIST TAB ── -->
+                    <div id="tab-list" class="tab-content">
+                        <div class="search-box">
+                            <i class="fas fa-search search-icon"></i>
+                            <input type="text" id="pkm-search" placeholder="Cari nama Puskesmas..." oninput="filterPkmList(this.value)">
+                        </div>
+                        <div class="list-count" id="list-count">Memuat data...</div>
+                        <div class="puskesmas-list" id="puskesmas-list"></div>
+                    </div>
+
+                </div><!-- /sidebar-content -->
+            </div><!-- /sidebar -->
+
+            <!-- ═══ MAP ═══ -->
+            <div id="map-wrapper">
+                <div id="map"></div>
+
+                <!-- Buffer info popup on map -->
+                <div id="buffer-info-box">
+                    <i class="fas fa-times bi-close" onclick="closeBufferInfoBox()"></i>
+                    <div class="bi-title" id="bi-title">Puskesmas Buffer</div>
+                    <div class="bi-detail" id="bi-detail"></div>
+                </div>
+
+                <!-- Coordinate toolbar -->
+                <div id="map-toolbar">
+                    <span><i class="fas fa-map-pin" style="margin-right:4px"></i>Lat: <span id="coord-lat">-</span></span>
+                    <span>Lng: <span id="coord-lng">-</span></span>
+                    <span>Zoom: <span id="zoom-level">-</span></span>
+                </div>
+            </div>
+
+        </div><!-- /app -->
+
+        <!-- ═══ SCRIPTS ═══ -->
         <script src="js/qgis2web_expressions.js"></script>
         <script src="js/leaflet.js"></script>
         <script src="js/L.Control.Layers.Tree.min.js"></script>
@@ -40,92 +966,51 @@
         <script src="data/ADMINISTRASIDESA_AR_25K_1.js"></script>
         <script src="data/DATAPUSKESMASUTMKABBANYUMAS_2.js"></script>
         <script>
+        // ═══════════════════════════════════════════════════
+        //  GLOBAL STATE
+        // ═══════════════════════════════════════════════════
+        var bufferRadius = 1000;
+        var bufferColor  = '#3182ce';
+        var bufferLayerGroup = null;
+        var singleBufferLayer = null;
+        var labelsVisible = true;
+        var layerState = { puskesmas: true, admin: true, satellite: true };
+
+        // ═══════════════════════════════════════════════════
+        //  MAP SETUP
+        // ═══════════════════════════════════════════════════
         var highlightLayer;
         function highlightFeature(e) {
             highlightLayer = e.target;
-
-            if (e.target.feature.geometry.type === 'LineString' || e.target.feature.geometry.type === 'MultiLineString') {
-              highlightLayer.setStyle({
-                color: 'rgba(255, 255, 0, 1.00)',
-              });
+            if (e.target.feature.geometry.type === 'LineString' ||
+                e.target.feature.geometry.type === 'MultiLineString') {
+                highlightLayer.setStyle({ color: 'rgba(255,255,0,1.00)' });
             } else {
-              highlightLayer.setStyle({
-                fillColor: 'rgba(255, 255, 0, 1.00)',
-                fillOpacity: 1
-              });
+                highlightLayer.setStyle({ fillColor: 'rgba(255,255,0,1.00)', fillOpacity: 1 });
             }
             highlightLayer.openPopup();
         }
+
         var map = L.map('map', {
-            zoomControl:false, maxZoom:28, minZoom:1
-        }).fitBounds([[-7.7105725415824,108.81639244947895],[-7.049623400982262,110.08332614518234]]);
+            zoomControl: false, maxZoom: 28, minZoom: 1
+        }).fitBounds([[-7.7105725415824, 108.81639244947895], [-7.049623400982262, 110.08332614518234]]);
+
         var hash = new L.Hash(map);
-        map.attributionControl.setPrefix('<a href="https://github.com/qgis2web/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
-        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
-        // remove popup's row if "visible-with-data"
-        function removeEmptyRowsFromPopupContent(content, feature) {
-         var tempDiv = document.createElement('div');
-         tempDiv.innerHTML = content;
-         var rows = tempDiv.querySelectorAll('tr');
-         for (var i = 0; i < rows.length; i++) {
-             var td = rows[i].querySelector('td.visible-with-data');
-             var key = td ? td.id : '';
-             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
-                 rows[i].parentNode.removeChild(rows[i]);
-             }
-         }
-         return tempDiv.innerHTML;
-        }
-        // modify popup if contains media
-        function addClassToPopupIfMedia(content, popup) {
-            var tempDiv = document.createElement('div');
-            tempDiv.innerHTML = content;
-            var imgTd = tempDiv.querySelector('td img');
-            if (imgTd) {
-                var src = imgTd.getAttribute('src');
-                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
-                    popup._contentNode.classList.add('media');
-                    setTimeout(function() {
-                        popup.update();
-                    }, 10);
-                } else if (/\.(mp3|wav|ogg|aac)$/i.test(src)) {
-                    var audio = document.createElement('audio');
-                    audio.controls = true;
-                    audio.src = src;
-                    imgTd.parentNode.replaceChild(audio, imgTd);
-                    popup._contentNode.classList.add('media');
-                    setTimeout(function() {
-                        popup.setContent(tempDiv.innerHTML);
-                        popup.update();
-                    }, 10);
-                } else if (/\.(mp4|webm|ogg|mov)$/i.test(src)) {
-                    var video = document.createElement('video');
-                    video.controls = true;
-                    video.src = src;
-                    video.style.width = "400px";
-                    video.style.height = "300px";
-                    video.style.maxHeight = "60vh";
-                    video.style.maxWidth = "60vw";
-                    imgTd.parentNode.replaceChild(video, imgTd);
-                    popup._contentNode.classList.add('media');
-                    // Aggiorna il popup quando il video carica i metadati
-                    video.addEventListener('loadedmetadata', function() {
-                        popup.update();
-                    });
-                    setTimeout(function() {
-                        popup.setContent(tempDiv.innerHTML);
-                        popup.update();
-                    }, 10);
-                } else {
-                    popup._contentNode.classList.remove('media');
-                }
-            } else {
-                popup._contentNode.classList.remove('media');
-            }
-        }
-        var zoomControl = L.control.zoom({
-            position: 'topleft'
-        }).addTo(map);
+        map.attributionControl.setPrefix(
+            '<a href="https://github.com/qgis2web/qgis2web" target="_blank">qgis2web</a> &middot; ' +
+            '<a href="https://leafletjs.com">Leaflet</a> &middot; ' +
+            '<a href="https://qgis.org">QGIS</a>'
+        );
+
+        var autolinker = new Autolinker({ truncate: { length: 30, location: 'smart' } });
+
+        // Buffer layer group (always on map)
+        bufferLayerGroup = L.layerGroup().addTo(map);
+
+        // Zoom control
+        L.control.zoom({ position: 'topleft' }).addTo(map);
+
+        // Measure control
         var measureControl = new L.Control.Measure({
             position: 'topleft',
             primaryLengthUnit: 'meters',
@@ -136,22 +1021,68 @@
         measureControl.addTo(map);
         document.getElementsByClassName('leaflet-control-measure-toggle')[0].innerHTML = '';
         document.getElementsByClassName('leaflet-control-measure-toggle')[0].className += ' fas fa-ruler';
-        var bounds_group = new L.featureGroup([]);
-        function setBounds() {
+
+        // Coordinate display on mouse move
+        map.on('mousemove', function(e) {
+            document.getElementById('coord-lat').textContent = e.latlng.lat.toFixed(6);
+            document.getElementById('coord-lng').textContent = e.latlng.lng.toFixed(6);
+        });
+        map.on('zoomend', function() {
+            document.getElementById('zoom-level').textContent = map.getZoom();
+        });
+        document.getElementById('zoom-level').textContent = map.getZoom();
+
+        // ═══════════════════════════════════════════════════
+        //  POPUP HELPERS
+        // ═══════════════════════════════════════════════════
+        function removeEmptyRowsFromPopupContent(content, feature) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var rows = tempDiv.querySelectorAll('tr');
+            for (var i = 0; i < rows.length; i++) {
+                var td = rows[i].querySelector('td.visible-with-data');
+                var key = td ? td.id : '';
+                if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                    rows[i].parentNode.removeChild(rows[i]);
+                }
+            }
+            return tempDiv.innerHTML;
         }
+
+        function addClassToPopupIfMedia(content, popup) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() { popup.update(); }, 10);
+                } else {
+                    popup._contentNode.classList.remove('media');
+                }
+            } else {
+                popup._contentNode.classList.remove('media');
+            }
+        }
+
+        // ═══════════════════════════════════════════════════
+        //  SATELLITE LAYER
+        // ═══════════════════════════════════════════════════
         map.createPane('pane_GoogleSatellite_0');
         map.getPane('pane_GoogleSatellite_0').style.zIndex = 400;
         var layer_GoogleSatellite_0 = L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
             pane: 'pane_GoogleSatellite_0',
             opacity: 1.0,
             attribution: '',
-            minZoom: 1,
-            maxZoom: 28,
-            minNativeZoom: 0,
-            maxNativeZoom: 19
+            minZoom: 1, maxZoom: 28,
+            minNativeZoom: 0, maxNativeZoom: 19
         });
-        layer_GoogleSatellite_0;
         map.addLayer(layer_GoogleSatellite_0);
+
+        // ═══════════════════════════════════════════════════
+        //  ADMIN LAYER
+        // ═══════════════════════════════════════════════════
         function pop_ADMINISTRASIDESA_AR_25K_1(feature, layer) {
             layer.on({
                 mouseout: function(e) {
@@ -160,104 +1091,29 @@
                             e.target._eventParents[i].resetStyle(e.target);
                         }
                     }
-                    if (typeof layer.closePopup == 'function') {
-                        layer.closePopup();
-                    } else {
-                        layer.eachLayer(function(feature){
-                            feature.closePopup()
-                        });
-                    }
+                    if (typeof layer.closePopup == 'function') layer.closePopup();
+                    else layer.eachLayer(function(f) { f.closePopup(); });
                 },
                 mouseover: highlightFeature,
             });
-            var popupContent = '<table>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['KDPPUM'] !== null ? autolinker.link(String(feature.properties['KDPPUM']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['NAMOBJ'] !== null ? autolinker.link(String(feature.properties['NAMOBJ']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['REMARK'] !== null ? autolinker.link(String(feature.properties['REMARK']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['KDPBPS'] !== null ? autolinker.link(String(feature.properties['KDPBPS']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['FCODE'] !== null ? autolinker.link(String(feature.properties['FCODE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['LUASWH'] !== null ? autolinker.link(String(feature.properties['LUASWH']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['UUPP'] !== null ? autolinker.link(String(feature.properties['UUPP']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['SRS_ID'] !== null ? autolinker.link(String(feature.properties['SRS_ID']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['LCODE'] !== null ? autolinker.link(String(feature.properties['LCODE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['METADATA'] !== null ? autolinker.link(String(feature.properties['METADATA']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['KDEBPS'] !== null ? autolinker.link(String(feature.properties['KDEBPS']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['KDEPUM'] !== null ? autolinker.link(String(feature.properties['KDEPUM']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['KDCBPS'] !== null ? autolinker.link(String(feature.properties['KDCBPS']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['KDCPUM'] !== null ? autolinker.link(String(feature.properties['KDCPUM']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['KDBBPS'] !== null ? autolinker.link(String(feature.properties['KDBBPS']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['KDBPUM'] !== null ? autolinker.link(String(feature.properties['KDBPUM']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['WADMKD'] !== null ? autolinker.link(String(feature.properties['WADMKD']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['WIADKD'] !== null ? autolinker.link(String(feature.properties['WIADKD']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['WADMKC'] !== null ? autolinker.link(String(feature.properties['WADMKC']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['WIADKC'] !== null ? autolinker.link(String(feature.properties['WIADKC']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['WADMKK'] !== null ? autolinker.link(String(feature.properties['WADMKK']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['WIADKK'] !== null ? autolinker.link(String(feature.properties['WIADKK']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['WADMPR'] !== null ? autolinker.link(String(feature.properties['WADMPR']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['WIADPR'] !== null ? autolinker.link(String(feature.properties['WIADPR']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['TIPADM'] !== null ? autolinker.link(String(feature.properties['TIPADM']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['SHAPE_Leng'] !== null ? autolinker.link(String(feature.properties['SHAPE_Leng']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['SHAPE_Area'] !== null ? autolinker.link(String(feature.properties['SHAPE_Area']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                </table>';
-            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
-			layer.on('popupopen', function(e) {
-				addClassToPopupIfMedia(content, e.popup);
-			});
-			layer.bindPopup(content, { maxHeight: 400 });
+
+            var p = feature.properties;
+            var fields = [
+                ['Nama', p['NAMOBJ']], ['Kode BPS', p['KDPBPS']], ['Kode PUM', p['KDPPUM']],
+                ['Kecamatan', p['WADMKC']], ['Kabupaten', p['WADMKK']], ['Provinsi', p['WADMPR']],
+                ['Luas (Wh)', p['LUASWH']], ['Tipe', p['TIPADM']]
+            ];
+            var rows = fields.filter(function(f) { return f[1] != null; }).map(function(f) {
+                return '<tr><th style="padding:3px 8px 3px 0;color:#718096;font-size:11px;font-weight:600;white-space:nowrap">' +
+                    f[0] + '</th><td style="padding:3px 0;font-size:12px">' +
+                    autolinker.link(String(f[1]).replace(/'/g, "'")) + '</td></tr>';
+            }).join('');
+            var popupContent = '<div style="min-width:180px"><strong style="font-size:13px;color:#1a202c">' +
+                (p['NAMOBJ'] || 'Wilayah') + '</strong><br>' +
+                '<table style="margin-top:8px;border-collapse:collapse;width:100%">' + rows + '</table></div>';
+
+            layer.on('popupopen', function(e) { addClassToPopupIfMedia(popupContent, e.popup); });
+            layer.bindPopup(popupContent, { maxHeight: 400 });
         }
 
         function style_ADMINISTRASIDESA_AR_25K_1_0() {
@@ -271,8 +1127,9 @@
                 weight: 4.0,
                 fillOpacity: 0,
                 interactive: true,
-            }
+            };
         }
+
         map.createPane('pane_ADMINISTRASIDESA_AR_25K_1');
         map.getPane('pane_ADMINISTRASIDESA_AR_25K_1').style.zIndex = 401;
         map.getPane('pane_ADMINISTRASIDESA_AR_25K_1').style['mix-blend-mode'] = 'normal';
@@ -285,8 +1142,49 @@
             onEachFeature: pop_ADMINISTRASIDESA_AR_25K_1,
             style: style_ADMINISTRASIDESA_AR_25K_1_0,
         });
-        bounds_group.addLayer(layer_ADMINISTRASIDESA_AR_25K_1);
         map.addLayer(layer_ADMINISTRASIDESA_AR_25K_1);
+
+        // ═══════════════════════════════════════════════════
+        //  PUSKESMAS LAYER
+        // ═══════════════════════════════════════════════════
+        function buildPkmPopup(feature) {
+            var p = feature.properties;
+            var fields = [
+                ['Nama', p['NAMOBJ']], ['Kode PKM', p['PKMKODE']], ['Kode SRN', p['KODE_SRN']],
+                ['Alamat', p['PKMLMT']], ['Kawasan', p['KWKPKM']], ['Jenis', p['KMPPKM']],
+                ['PONED', p['PKMPND']], ['Website', p['WEBSITE']], ['Email', p['EMAIL']],
+                ['Telepon', p['TELEPON']]
+            ];
+            var rows = fields.filter(function(f) { return f[1] != null && f[1] !== '' && f[1] !== 'null'; })
+                .map(function(f) {
+                    return '<tr>' +
+                        '<th style="padding:4px 10px 4px 0;color:#718096;font-size:10px;font-weight:600;white-space:nowrap;vertical-align:top">' + f[0] + '</th>' +
+                        '<td style="padding:4px 0;font-size:12px;color:#2d3748">' +
+                        autolinker.link(String(f[1]).replace(/'/g, "'")) + '</td>' +
+                        '</tr>';
+                }).join('');
+
+            var isRawat = p['KMPPKM'] && p['KMPPKM'].indexOf('Non') === -1;
+            var isPoned = p['PKMPND'] && p['PKMPND'].indexOf('Non') === -1;
+            var badges = '';
+            if (isRawat) badges += '<span style="display:inline-block;margin:2px 4px 2px 0;padding:2px 8px;background:#c6f6d5;color:#276749;border-radius:10px;font-size:10px;font-weight:700">Rawat Inap</span>';
+            else badges += '<span style="display:inline-block;margin:2px 4px 2px 0;padding:2px 8px;background:#e2e8f0;color:#718096;border-radius:10px;font-size:10px;font-weight:700">Non Rawat Inap</span>';
+            if (isPoned) badges += '<span style="display:inline-block;margin:2px 0;padding:2px 8px;background:#faf5ff;color:#6b46c1;border-radius:10px;font-size:10px;font-weight:700">PONED</span>';
+
+            return '<div style="min-width:220px;max-width:280px">' +
+                '<div style="background:linear-gradient(135deg,#e77148,#c0532a);color:white;padding:10px 12px;margin:-8px -12px 10px;border-radius:6px 6px 0 0">' +
+                '<i class="fas fa-hospital" style="margin-right:6px"></i>' +
+                '<strong style="font-size:13px">' + (p['NAMOBJ'] || 'Puskesmas') + '</strong>' +
+                '</div>' +
+                badges +
+                '<table style="margin-top:10px;border-collapse:collapse;width:100%">' + rows + '</table>' +
+                '<div style="margin-top:10px;padding-top:8px;border-top:1px solid #e2e8f0">' +
+                '<button onclick="showSingleBufferFromPopup(' + feature.geometry.coordinates[0][1] + ',' + feature.geometry.coordinates[0][0] + ',\'' + (p['NAMOBJ']||'') + '\')" ' +
+                'style="background:#3182ce;color:white;border:none;border-radius:6px;padding:6px 12px;font-size:11px;font-weight:600;cursor:pointer;width:100%">' +
+                '<i class="fas fa-circle-notch" style="margin-right:4px"></i>Tampilkan Buffer (' + (bufferRadius >= 1000 ? (bufferRadius/1000)+'km' : bufferRadius+'m') + ')' +
+                '</button></div></div>';
+        }
+
         function pop_DATAPUSKESMASUTMKABBANYUMAS_2(feature, layer) {
             layer.on({
                 mouseout: function(e) {
@@ -295,95 +1193,38 @@
                             e.target._eventParents[i].resetStyle(e.target);
                         }
                     }
-                    if (typeof layer.closePopup == 'function') {
-                        layer.closePopup();
-                    } else {
-                        layer.eachLayer(function(feature){
-                            feature.closePopup()
-                        });
-                    }
+                    if (typeof layer.closePopup == 'function') layer.closePopup();
+                    else layer.eachLayer(function(f) { f.closePopup(); });
                 },
                 mouseover: highlightFeature,
             });
-            var popupContent = '<table>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['OBJECTID'] !== null ? autolinker.link(String(feature.properties['OBJECTID']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['NAMOBJ'] !== null ? autolinker.link(String(feature.properties['NAMOBJ']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['PKMKODE'] !== null ? autolinker.link(String(feature.properties['PKMKODE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['KODE_SRN'] !== null ? autolinker.link(String(feature.properties['KODE_SRN']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['FCODE'] !== null ? autolinker.link(String(feature.properties['FCODE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['PKMLMT'] !== null ? autolinker.link(String(feature.properties['PKMLMT']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['KWKPKM'] !== null ? autolinker.link(String(feature.properties['KWKPKM']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['KMPPKM'] !== null ? autolinker.link(String(feature.properties['KMPPKM']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['PKMPND'] !== null ? autolinker.link(String(feature.properties['PKMPND']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['JPLPKM'] !== null ? autolinker.link(String(feature.properties['JPLPKM']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['WEBSITE'] !== null ? autolinker.link(String(feature.properties['WEBSITE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['EMAIL'] !== null ? autolinker.link(String(feature.properties['EMAIL']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['TELEPON'] !== null ? autolinker.link(String(feature.properties['TELEPON']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['METADATA'] !== null ? autolinker.link(String(feature.properties['METADATA']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['SHAPE'] !== null ? autolinker.link(String(feature.properties['SHAPE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['SRS_ID'] !== null ? autolinker.link(String(feature.properties['SRS_ID']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['REMARK'] !== null ? autolinker.link(String(feature.properties['REMARK']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                </table>';
-            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
-			layer.on('popupopen', function(e) {
-				addClassToPopupIfMedia(content, e.popup);
-			});
-			layer.bindPopup(content, { maxHeight: 400 });
+
+            var content = buildPkmPopup(feature);
+            layer.on('popupopen', function(e) { addClassToPopupIfMedia(content, e.popup); });
+            layer.bindPopup(content, { maxHeight: 420 });
         }
 
         function style_DATAPUSKESMASUTMKABBANYUMAS_2_0() {
             return {
                 pane: 'pane_DATAPUSKESMASUTMKABBANYUMAS_2',
-                radius: 4.0,
+                radius: 7.0,
                 opacity: 1,
-                color: 'rgba(35,35,35,1.0)',
+                color: 'rgba(192,83,42,1.0)',
                 dashArray: '',
                 lineCap: 'butt',
                 lineJoin: 'miter',
-                weight: 1,
+                weight: 2,
                 fill: true,
                 fillOpacity: 1,
                 fillColor: 'rgba(231,113,72,1.0)',
                 interactive: true,
-            }
+            };
         }
+
         map.createPane('pane_DATAPUSKESMASUTMKABBANYUMAS_2');
         map.getPane('pane_DATAPUSKESMASUTMKABBANYUMAS_2').style.zIndex = 402;
         map.getPane('pane_DATAPUSKESMASUTMKABBANYUMAS_2').style['mix-blend-mode'] = 'normal';
+
         var layer_DATAPUSKESMASUTMKABBANYUMAS_2 = new L.geoJson(json_DATAPUSKESMASUTMKABBANYUMAS_2, {
             attribution: '',
             interactive: true,
@@ -391,54 +1232,294 @@
             layerName: 'layer_DATAPUSKESMASUTMKABBANYUMAS_2',
             pane: 'pane_DATAPUSKESMASUTMKABBANYUMAS_2',
             onEachFeature: pop_DATAPUSKESMASUTMKABBANYUMAS_2,
-            pointToLayer: function (feature, latlng) {
-                var context = {
-                    feature: feature,
-                    variables: {}
-                };
+            pointToLayer: function(feature, latlng) {
                 return L.circleMarker(latlng, style_DATAPUSKESMASUTMKABBANYUMAS_2_0(feature));
             },
         });
-        bounds_group.addLayer(layer_DATAPUSKESMASUTMKABBANYUMAS_2);
         map.addLayer(layer_DATAPUSKESMASUTMKABBANYUMAS_2);
-        var overlaysTree = [
-            {label: '<img src="legend/DATAPUSKESMASUTMKABBANYUMAS_2.png" /> DATA PUSKESMAS UTM KAB.BANYUMAS', layer: layer_DATAPUSKESMASUTMKABBANYUMAS_2},
-            {label: '<img src="legend/ADMINISTRASIDESA_AR_25K_1.png" /> ADMINISTRASIDESA_AR_25K', layer: layer_ADMINISTRASIDESA_AR_25K_1},
-            {label: "Google Satellite", layer: layer_GoogleSatellite_0},]
-        var lay = L.control.layers.tree(null, overlaysTree,{
-            //namedToggle: true,
-            //selectorBack: false,
-            //closedSymbol: '&#8862; &#x1f5c0;',
-            //openedSymbol: '&#8863; &#x1f5c1;',
-            //collapseAll: 'Collapse all',
-            //expandAll: 'Expand all',
-            collapsed: true,
-        });
-        lay.addTo(map);
-        setBounds();
+
+        // ═══════════════════════════════════════════════════
+        //  LABELS
+        // ═══════════════════════════════════════════════════
         var i = 0;
         layer_ADMINISTRASIDESA_AR_25K_1.eachLayer(function(layer) {
-            var context = {
-                feature: layer.feature,
-                variables: {}
-            };
-            layer.bindTooltip((layer.feature.properties['NAMOBJ'] !== null?String('<div style="color: #323232; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['NAMOBJ']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_ADMINISTRASIDESA_AR_25K_1'});
+            layer.bindTooltip(
+                (layer.feature.properties['NAMOBJ'] !== null ?
+                    String('<div style="color:#323232;font-size:10pt;font-family:\'Open Sans\',sans-serif;">' +
+                        layer.feature.properties['NAMOBJ']) + '</div>' : ''),
+                { permanent: true, offset: [-0, -16], className: 'css_ADMINISTRASIDESA_AR_25K_1' }
+            );
             labels.push(layer);
             totalMarkers += 1;
-              layer.added = true;
-              addLabel(layer, i);
-              i++;
+            layer.added = true;
+            addLabel(layer, i);
+            i++;
         });
+
         resetLabels([layer_ADMINISTRASIDESA_AR_25K_1]);
-        map.on("zoomend", function(){
-            resetLabels([layer_ADMINISTRASIDESA_AR_25K_1]);
+        map.on('zoomend', function() { resetLabels([layer_ADMINISTRASIDESA_AR_25K_1]); });
+        map.on('layeradd', function() { resetLabels([layer_ADMINISTRASIDESA_AR_25K_1]); });
+        map.on('layerremove', function() { resetLabels([layer_ADMINISTRASIDESA_AR_25K_1]); });
+
+        // ═══════════════════════════════════════════════════
+        //  STATISTICS & DASHBOARD
+        // ═══════════════════════════════════════════════════
+        (function initStats() {
+            var features = json_DATAPUSKESMASUTMKABBANYUMAS_2.features;
+            var total = features.length;
+            var rawatInap = features.filter(function(f) {
+                return f.properties.KMPPKM && f.properties.KMPPKM.indexOf('Non') === -1;
+            }).length;
+            var nonRawat  = total - rawatInap;
+            var poned     = features.filter(function(f) {
+                return f.properties.PKMPND && f.properties.PKMPND.indexOf('Non') === -1;
+            }).length;
+            var perkotaan = features.filter(function(f) {
+                return f.properties.KWKPKM && f.properties.KWKPKM.indexOf('Perkotaan') !== -1;
+            }).length;
+
+            document.getElementById('stat-total').textContent     = total;
+            document.getElementById('stat-rawat-inap').textContent = rawatInap;
+            document.getElementById('stat-non-rawat').textContent  = nonRawat;
+            document.getElementById('stat-poned').textContent      = poned;
+            document.getElementById('stat-perkotaan').textContent  = perkotaan;
+            document.getElementById('nav-total').textContent       = total;
+        })();
+
+        // ═══════════════════════════════════════════════════
+        //  PUSKESMAS LIST
+        // ═══════════════════════════════════════════════════
+        var allPkmFeatures = json_DATAPUSKESMASUTMKABBANYUMAS_2.features.slice().sort(function(a, b) {
+            return (a.properties.NAMOBJ || '').localeCompare(b.properties.NAMOBJ || '', 'id');
         });
-        map.on("layeradd", function(){
-            resetLabels([layer_ADMINISTRASIDESA_AR_25K_1]);
+
+        function renderPkmList(features) {
+            var list = document.getElementById('puskesmas-list');
+            var count = document.getElementById('list-count');
+            count.textContent = features.length + ' dari ' + allPkmFeatures.length + ' Puskesmas';
+            list.innerHTML = '';
+            features.forEach(function(f) {
+                var p = f.properties;
+                var isRawat = p.KMPPKM && p.KMPPKM.indexOf('Non') === -1;
+                var coords = f.geometry.coordinates[0];
+                var div = document.createElement('div');
+                div.className = 'pkm-item';
+                div.innerHTML =
+                    '<div class="pkm-dot"></div>' +
+                    '<div class="pkm-item-info">' +
+                    '<div class="pkm-item-name">' + (p.NAMOBJ || '-') + '</div>' +
+                    '<div class="pkm-item-type">' + (p.KMPPKM ? p.KMPPKM.replace('Puskesmas ', '') : '-') + '</div>' +
+                    '</div>' +
+                    '<span class="pkm-badge ' + (isRawat ? 'inap' : 'non') + '">' + (isRawat ? 'RI' : 'NRI') + '</span>' +
+                    '<i class="fas fa-chevron-right pkm-item-arrow"></i>';
+                div.addEventListener('click', function() {
+                    map.setView([coords[1], coords[0]], 14, { animate: true });
+                    setTimeout(function() {
+                        layer_DATAPUSKESMASUTMKABBANYUMAS_2.eachLayer(function(layer) {
+                            var lc = layer.feature.geometry.coordinates[0];
+                            if (Math.abs(lc[0] - coords[0]) < 0.0001 && Math.abs(lc[1] - coords[1]) < 0.0001) {
+                                layer.openPopup();
+                            }
+                        });
+                    }, 600);
+                });
+                list.appendChild(div);
+            });
+        }
+
+        renderPkmList(allPkmFeatures);
+
+        function filterPkmList(query) {
+            var q = query.toLowerCase().trim();
+            var filtered = q ? allPkmFeatures.filter(function(f) {
+                return (f.properties.NAMOBJ || '').toLowerCase().indexOf(q) !== -1 ||
+                       (f.properties.PKMLMT || '').toLowerCase().indexOf(q) !== -1;
+            }) : allPkmFeatures;
+            renderPkmList(filtered);
+        }
+
+        // ═══════════════════════════════════════════════════
+        //  BUFFER FUNCTIONS
+        // ═══════════════════════════════════════════════════
+        function selectRadius(r, btn) {
+            bufferRadius = r;
+            document.querySelectorAll('.radius-btn').forEach(function(b) { b.classList.remove('active'); });
+            if (btn) btn.classList.add('active');
+            document.getElementById('custom-radius-input').value = '';
+            updatePopupBufferRadius();
+        }
+
+        function applyCustomRadius() {
+            var val = parseInt(document.getElementById('custom-radius-input').value, 10);
+            if (isNaN(val) || val < 100) {
+                alert('Masukkan radius yang valid (minimal 100 meter)');
+                return;
+            }
+            bufferRadius = val;
+            document.querySelectorAll('.radius-btn').forEach(function(b) { b.classList.remove('active'); });
+            updatePopupBufferRadius();
+        }
+
+        function updatePopupBufferRadius() {
+            // Refresh popup content if a popup is open (radius changed)
+        }
+
+        function selectBufferColor(color, el) {
+            bufferColor = color;
+            document.querySelectorAll('.color-dot').forEach(function(d) { d.classList.remove('active'); });
+            if (el) el.classList.add('active');
+            // Update existing buffers color
+            bufferLayerGroup.eachLayer(function(layer) {
+                layer.setStyle({ color: bufferColor, fillColor: bufferColor });
+            });
+            if (singleBufferLayer) {
+                singleBufferLayer.setStyle({ color: bufferColor, fillColor: bufferColor });
+            }
+        }
+
+        function createBufferCircle(lat, lng, radius) {
+            return L.circle([lat, lng], {
+                radius: radius,
+                color: bufferColor,
+                weight: 2,
+                opacity: 0.9,
+                fillColor: bufferColor,
+                fillOpacity: 0.12,
+                dashArray: '6 4',
+            });
+        }
+
+        function showAllBuffers() {
+            clearAllBuffers();
+            json_DATAPUSKESMASUTMKABBANYUMAS_2.features.forEach(function(f) {
+                var coords = f.geometry.coordinates[0];
+                var circle = createBufferCircle(coords[1], coords[0], bufferRadius);
+                circle.bindTooltip(
+                    '<strong>' + (f.properties.NAMOBJ || '') + '</strong><br>' +
+                    'Buffer: ' + (bufferRadius >= 1000 ? (bufferRadius/1000) + ' km' : bufferRadius + ' m'),
+                    { sticky: true }
+                );
+                bufferLayerGroup.addLayer(circle);
+            });
+
+            var status = document.getElementById('buffer-status');
+            var count  = json_DATAPUSKESMASUTMKABBANYUMAS_2.features.length;
+            var label  = bufferRadius >= 1000 ? (bufferRadius/1000) + ' km' : bufferRadius + ' m';
+            document.getElementById('buffer-status-text').textContent =
+                count + ' buffer (' + label + ') ditampilkan';
+            status.classList.add('visible');
+        }
+
+        function clearAllBuffers() {
+            bufferLayerGroup.clearLayers();
+            if (singleBufferLayer) {
+                map.removeLayer(singleBufferLayer);
+                singleBufferLayer = null;
+            }
+            document.getElementById('buffer-status').classList.remove('visible');
+            closeBufferInfoBox();
+        }
+
+        function showSingleBufferFromPopup(lat, lng, name) {
+            if (singleBufferLayer) {
+                map.removeLayer(singleBufferLayer);
+                singleBufferLayer = null;
+            }
+            singleBufferLayer = createBufferCircle(lat, lng, bufferRadius);
+            singleBufferLayer.addTo(map);
+
+            var label = bufferRadius >= 1000 ? (bufferRadius/1000) + ' km' : bufferRadius + ' m';
+            document.getElementById('bi-title').textContent = name || 'Puskesmas';
+            document.getElementById('bi-detail').textContent = 'Zona buffer radius ' + label + ' dari lokasi ini';
+            document.getElementById('buffer-info-box').classList.add('visible');
+
+            map.closePopup();
+            map.fitBounds(singleBufferLayer.getBounds(), { padding: [40, 40], animate: true });
+        }
+
+        function closeBufferInfoBox() {
+            document.getElementById('buffer-info-box').classList.remove('visible');
+        }
+
+        // ═══════════════════════════════════════════════════
+        //  LAYER CONTROLS
+        // ═══════════════════════════════════════════════════
+        function toggleLayer(name) {
+            var toggle = document.getElementById('toggle-' + name);
+            var isOn = layerState[name];
+
+            if (name === 'puskesmas') {
+                if (isOn) map.removeLayer(layer_DATAPUSKESMASUTMKABBANYUMAS_2);
+                else map.addLayer(layer_DATAPUSKESMASUTMKABBANYUMAS_2);
+            } else if (name === 'admin') {
+                if (isOn) map.removeLayer(layer_ADMINISTRASIDESA_AR_25K_1);
+                else map.addLayer(layer_ADMINISTRASIDESA_AR_25K_1);
+            } else if (name === 'satellite') {
+                if (isOn) map.removeLayer(layer_GoogleSatellite_0);
+                else map.addLayer(layer_GoogleSatellite_0);
+            }
+
+            layerState[name] = !isOn;
+            toggle.classList.toggle('on', layerState[name]);
+        }
+
+        function setLayerOpacity(name, val) {
+            var opacity = parseInt(val, 10) / 100;
+            document.getElementById('opacity-' + name + '-val').textContent = val + '%';
+            if (name === 'puskesmas') {
+                layer_DATAPUSKESMASUTMKABBANYUMAS_2.setStyle({ opacity: opacity, fillOpacity: opacity });
+            } else if (name === 'admin') {
+                layer_ADMINISTRASIDESA_AR_25K_1.setStyle({ opacity: opacity });
+            } else if (name === 'satellite') {
+                layer_GoogleSatellite_0.setOpacity(opacity);
+            }
+        }
+
+        function toggleLabels() {
+            labelsVisible = !labelsVisible;
+            document.getElementById('toggle-labels').classList.toggle('on', labelsVisible);
+            layer_ADMINISTRASIDESA_AR_25K_1.eachLayer(function(layer) {
+                if (labelsVisible) layer.openTooltip();
+                else layer.closeTooltip();
+            });
+        }
+
+        // ═══════════════════════════════════════════════════
+        //  MAP HELPERS
+        // ═══════════════════════════════════════════════════
+        function resetMapView() {
+            map.fitBounds([[-7.7105725415824, 108.81639244947895], [-7.049623400982262, 110.08332614518234]], {
+                animate: true, duration: 0.8
+            });
+        }
+
+        // ═══════════════════════════════════════════════════
+        //  TAB NAVIGATION
+        // ═══════════════════════════════════════════════════
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-btn').forEach(function(btn) {
+                btn.classList.toggle('active', btn.dataset.tab === tabId);
+            });
+            document.querySelectorAll('.tab-content').forEach(function(content) {
+                content.classList.toggle('active', content.id === 'tab-' + tabId);
+            });
+        }
+
+        document.querySelectorAll('.tab-btn').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                switchTab(this.dataset.tab);
+            });
         });
-        map.on("layerremove", function(){
-            resetLabels([layer_ADMINISTRASIDESA_AR_25K_1]);
+
+        // ═══════════════════════════════════════════════════
+        //  SIDEBAR TOGGLE
+        // ═══════════════════════════════════════════════════
+        document.getElementById('sidebar-toggle-btn').addEventListener('click', function() {
+            var sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('collapsed');
+            setTimeout(function() { map.invalidateSize(); }, 320);
         });
-        </script>        
+
+        </script>
     </body>
 </html>
